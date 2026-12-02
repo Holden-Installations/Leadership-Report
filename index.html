@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Leadership Report</title>
+<script src="./js/monitoring.js" data-app="Leadership Reporting"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700;900&display=swap" rel="stylesheet">
 <!-- Use the same monday-sdk-js version as your other apps if it differs -->
@@ -225,6 +226,10 @@ const LOGO = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADMAAABBCAYAAAB8S5zg
 
 /* ================= Data layer (shared by every page) ================= */
 const monday = window.mondaySdk();
+// Error monitoring lives in js/monitoring.js (loaded first in the page head).
+// If that file ever fails to load, these do-nothing stand-ins keep the report working.
+const AM = window.AppMonitoring || { attach() {}, reportApiFailure(e) { return e; }, reportLoadFailure() {}, report() {} };
+AM.attach(monday);
 const cache = new Map();
 
 // Every call uses the same monday API version as the n8n workflows, so the report doesn't change if monday moves its default.
@@ -256,16 +261,18 @@ async function gql(query, variables, apiVersion) {
     if (key in replay) return replay[key];
     throw new Error('Not in the saved copy');
   }
-  const res = await monday.api(query, { variables, apiVersion: apiVersion || API_VERSION });
+  let res;
+  try { res = await monday.api(query, { variables, apiVersion: apiVersion || API_VERSION }); }
+  catch (err) { throw AM.reportApiFailure(err); }
   if (res.errors && res.errors.length) {
     // full detail (message, field, reason) so a failure can be pinned down
     const detail = res.errors.map(e => [e.message, e.extensions && e.extensions.code, e.extensions && JSON.stringify(e.extensions.error_data || e.extensions.problems || ''),
       e.locations ? 'at ' + JSON.stringify(e.locations) : ''].filter(x => x && x !== '""').join(' | ')).join('; ');
     const what = (query.match(/boards\(ids: \$\w+\)|next_items_page|items\(ids: \$\w+\)|me \{/) || ['query'])[0];
     console.error('[Leadership report] monday error', { detail, query, variables });
-    throw new Error(`monday API error (${what}): ${detail}`);
+    throw AM.reportApiFailure(new Error(`monday API error (${what}): ${detail}`));
   }
-  if (res.error_message) throw new Error('monday API error: ' + res.error_message);
+  if (res.error_message) throw AM.reportApiFailure(new Error('monday API error: ' + res.error_message));
   recorded[key] = res.data; scheduleSave();
   return res.data;
 }
@@ -633,7 +640,7 @@ async function loadPage(page) {
   if (pending.has(page.key)) return;
   pending.add(page.key);
   try { state.data[page.key] = await page.load(); }
-  catch (e) { state.pageErrors[page.key] = e.message || String(e); }
+  catch (e) { if (!replay) AM.reportLoadFailure(e, "Couldn't load page " + page.key); state.pageErrors[page.key] = e.message || String(e); }
   pending.delete(page.key);
   render();
 }
@@ -1198,7 +1205,7 @@ async function loadVisiblePages() {
   PAGES.forEach(pg => {
     if (!pg.load || !isOn(pg.section) || seen.has(pg.key)) return;
     seen.add(pg.key);
-    jobs.push(pg.load().then(v => { data[pg.key] = v; }, e => { errors[pg.key] = e.message || String(e); }));
+    jobs.push(pg.load().then(v => { data[pg.key] = v; }, e => { if (!replay) AM.reportLoadFailure(e, "Couldn't load page " + pg.key); errors[pg.key] = e.message || String(e); }));
   });
   await Promise.all(jobs);
   return { data, errors };
@@ -1250,6 +1257,7 @@ async function refreshInBackground(reset) {
     if (state.client !== 'all' && !state.projects.some(p => p.client === state.client)) state.client = 'all';
     console.info(`[Leadership report] live refresh done in ${Math.round(performance.now() - t0)} ms`);
   } catch (e) {
+    AM.reportLoadFailure(e, "Couldn't refresh the report");
     state.refreshError = 'Could not refresh: ' + (e.message || e);
     console.error('[Leadership report] refresh failed', e);
   }
@@ -1267,7 +1275,7 @@ async function loadFresh(withPrefs) {
     state.projects = await loadProjectList();
     state.loadedAt = new Date();
     if (withPrefs) loadPrefs();
-  } catch (e) { state.error = e.message || String(e); }
+  } catch (e) { AM.reportLoadFailure(e, "Couldn't load the report"); state.error = e.message || String(e); }
   state.loading = false; showUpdated(); render();
   if (!state.error) setTimeout(prefetchPages, 300);
 }
