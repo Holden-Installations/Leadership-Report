@@ -20,5 +20,6 @@ jobs:
     with:
       app_id: '12668173'
       app_name: 'Leadership Reporting'
+      multi_folder: true
     secrets:
       MONDAY_API_TOKEN: ${{ secrets.MONDAY_API_TOKEN }}
