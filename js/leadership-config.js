@@ -108,5 +108,12 @@ const CONFIG = {
   sections: {
     defaults: { programme: true, design: true, commercial: false, hs: false, quality: false }
   },
+  // Demo data: the "Demo data" switch in the top bar shows the whole report with invented projects and figures
+  // (js/leadership-demo.js), so it can be explored before real data exists. Nothing is read from monday while it is on.
+  demo: {
+    allowToggle: true,   // set to false to remove the switch once the report is live with real data
+    // sections shown while demo data is on (kept separately from the live choice, and still changeable with Report sections)
+    sections: { programme: true, design: true, commercial: true, hs: true, quality: true }
+  },
   pages: ['Portfolio overview', 'Programme', 'Design', 'Commercial', 'Health & safety', 'Quality']
 };

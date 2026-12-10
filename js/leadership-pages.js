@@ -18,18 +18,21 @@ const isOn = (k) => !k || state.sections[k] === true;
 // Absolute PAGES indexes of the pages currently shown, in report order (the overview is always shown).
 const visiblePages = () => PAGES.map((_, i) => i).filter(i => isOn(PAGES[i].section));
 const SECTIONS_KEY = 'holden-leadership-report-sections';
+// Demo data keeps its own section choice, so switching demo on and off never changes the live one.
+const sectionsKey = () => SECTIONS_KEY + (demoOn() ? '-demo' : '');
+const sectionDefaults = () => (demoOn() && CONFIG.demo && CONFIG.demo.sections) || CONFIG.sections.defaults;
 
 // Shown sections: the defaults above, overridden by this browser's last choice.
 function loadSections() {
   let saved = null;
-  try { saved = JSON.parse(localStorage.getItem(SECTIONS_KEY) || 'null'); } catch (e) {}
-  const out = Object.assign({}, CONFIG.sections.defaults);
+  try { saved = JSON.parse(localStorage.getItem(sectionsKey()) || 'null'); } catch (e) {}
+  const out = Object.assign({}, sectionDefaults());
   if (saved && typeof saved === 'object') SECTIONS.forEach(({ key }) => { if (typeof saved[key] === 'boolean') out[key] = saved[key]; });
   state.sections = out;
 }
 function setSection(key, on) {
   state.sections[key] = on;
-  try { localStorage.setItem(SECTIONS_KEY, JSON.stringify(state.sections)); } catch (e) {}
+  try { localStorage.setItem(sectionsKey(), JSON.stringify(state.sections)); } catch (e) {}
   // the overview combines sections, so rebuild it; other pages keep their cached data
   delete state.data.overview; delete state.pageErrors.overview;
   render();
@@ -44,7 +47,7 @@ function openSections() {
 const pending = new Set();
 // After the first page shows, quietly load the other pages' data so switching pages is instant.
 async function prefetchPages() {
-  const seen = new Set();
+  const seen = new Set(), gen = dataGen;
   const order = PAGES.map((pg, i) => ({ pg, i })).sort((a, b) => ((a.i - state.page + PAGES.length) % PAGES.length) - ((b.i - state.page + PAGES.length) % PAGES.length));
   for (const { pg } of order) {
     if (!pg.load || !isOn(pg.section) || seen.has(pg.key)) continue;
@@ -52,7 +55,10 @@ async function prefetchPages() {
     if (pg.key in state.data || pg.key in state.pageErrors || pending.has(pg.key)) continue;
     pending.add(pg.key);
     const t0 = performance.now();
-    try { state.data[pg.key] = await pg.load(); } catch (e) { state.pageErrors[pg.key] = e.message || String(e); }
+    let v, err = null;
+    try { v = await pg.load(); } catch (e) { err = e; }
+    if (gen !== dataGen) return;   // demo data switched on or off meanwhile: this load is out of date
+    if (err) state.pageErrors[pg.key] = err.message || String(err); else state.data[pg.key] = v;
     pending.delete(pg.key);
     console.info(`[Leadership report] page data "${pg.key}" ready in ${Math.round(performance.now() - t0)} ms`);
     if (PAGES[state.page].key === pg.key) render();
@@ -61,8 +67,12 @@ async function prefetchPages() {
 async function loadPage(page) {
   if (pending.has(page.key)) return;
   pending.add(page.key);
-  try { state.data[page.key] = await page.load(); }
-  catch (e) { if (!replay) AM.reportLoadFailure(e, "Couldn't load page " + page.key); state.pageErrors[page.key] = e.message || String(e); }
+  const gen = dataGen;
+  let v, err = null;
+  try { v = await page.load(); } catch (e) { err = e; }
+  if (gen !== dataGen) return;   // demo data switched on or off meanwhile: this load is out of date
+  if (err) { if (!replay) AM.reportLoadFailure(err, "Couldn't load page " + page.key); state.pageErrors[page.key] = err.message || String(err); }
+  else state.data[page.key] = v;
   pending.delete(page.key);
   render();
 }
@@ -517,7 +527,8 @@ function sheetHTML(i) {
     <div class="hd"><img class="logo" src="${LOGO}" alt="Holden"><div><h2>${esc(CONFIG.pages[i])}</h2>
       <div class="sub">Leadership report | ${esc(periodLabel)} | ${esc(scopeLabel || '')}</div></div>
       <div class="pg">Page ${visiblePages().indexOf(i) + 1} of ${visiblePages().length}</div></div>
+    ${demoOn() ? '<div class="demoBanner" role="note"><b>Demo data</b></div>' : ''}
     ${body}
-    <div class="ftr"><span>Holden | Leadership report | ${esc(periodLabel)}</span><span></span></div>`;
+    <div class="ftr"><span>Holden | Leadership report | ${esc(periodLabel)}${demoOn() ? ' | DEMO DATA' : ''}</span><span></span></div>`;
 }
 function renderSheet() { $('sheet').innerHTML = sheetHTML(state.page); }
