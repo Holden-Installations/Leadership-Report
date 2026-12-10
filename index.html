@@ -9,7 +9,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700;900&display=swap" rel="stylesheet">
 <!-- Use the same monday-sdk-js version as your other apps if it differs -->
 <script src="https://cdn.jsdelivr.net/npm/monday-sdk-js@0.5.5/dist/main.js"></script>
-<link rel="stylesheet" href="./css/leadership-styles.css?v=20261203">
+<link rel="stylesheet" href="./css/leadership-styles.css?v=20261210-1102">
 </head>
 <body>
 <div class="wrap">
@@ -21,6 +21,11 @@
     <button class="btn" id="exportPdf" type="button">Export PDF</button>
     <button class="btn2" id="refresh" type="button" title="Reload the latest data from monday">Refresh</button>
     <button class="btn2" id="sectionsBtn" type="button" title="Choose which departments appear in the report">Report sections</button>
+    <label class="demoSwitch" id="demoSwitch" hidden title="Show the whole report with invented projects and figures, to see how it will look with real data">
+      <input type="checkbox" id="demoToggle" role="switch">
+      <span class="track" aria-hidden="true"><span class="thumb"></span></span>
+      <span class="demoLbl">Demo data</span>
+    </label>
     <span class="small" id="updated"></span>
     <span class="small" id="exportMsg" role="status"></span>
   </div>
@@ -43,11 +48,12 @@
 </dialog>
 
 <!-- App scripts: classic scripts sharing one global scope. Order matters; leadership-app.js must be last. -->
-<script src="./js/leadership-config.js?v=20261203"></script>
-<script src="./js/leadership-brand-images.js?v=20261203"></script>
-<script src="./js/leadership-data.js?v=20261203"></script>
-<script src="./js/leadership-pages.js?v=20261203"></script>
-<script src="./js/leadership-export.js?v=20261203"></script>
-<script src="./js/leadership-app.js?v=20261203"></script>
+<script src="./js/leadership-config.js?v=20261210-1102"></script>
+<script src="./js/leadership-brand-images.js?v=20261210-1102"></script>
+<script src="./js/leadership-data.js?v=20261210-1102"></script>
+<script src="./js/leadership-pages.js?v=20261210-1102"></script>
+<script src="./js/leadership-demo.js?v=20261210-1102"></script>
+<script src="./js/leadership-export.js?v=20261210-1102"></script>
+<script src="./js/leadership-app.js?v=20261210-1102"></script>
 </body>
 </html>

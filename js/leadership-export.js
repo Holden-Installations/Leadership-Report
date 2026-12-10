@@ -42,7 +42,7 @@ async function exportPdf() {
       pdf.addImage(canvas.toDataURL('image/jpeg', 0.92), 'JPEG', (W - w) / 2, M, w, h);
     }
     const periodLabel = (periods().find(p => p.v === state.period) || {}).label || state.period;
-    pdf.save(`Holden Leadership Report - ${periodLabel}.pdf`);
+    pdf.save(`Holden Leadership Report - ${periodLabel}${demoOn() ? ' - DEMO DATA' : ''}.pdf`);
     msg.textContent = 'PDF downloaded.';
   } catch (e) {
     msg.textContent = 'Export failed: ' + (e.message || e);

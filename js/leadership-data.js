@@ -10,6 +10,11 @@ const AM = window.AppMonitoring || { attach() {}, reportApiFailure(e) { return e
 AM.attach(monday);
 const cache = new Map();
 
+// Demo data (js/leadership-demo.js): while it is on, every loader below returns invented data and monday is never read.
+const demoOn = () => typeof DEMO !== 'undefined' && DEMO.on;
+// Goes up each time the data source changes (demo on/off), so loads started before the switch are thrown away.
+let dataGen = 0;
+
 // Every call uses the same monday API version as the n8n workflows, so the report doesn't change if monday moves its default.
 const API_VERSION = '2026-07';
 
@@ -35,6 +40,7 @@ function scheduleSave() {
 
 async function gql(query, variables, apiVersion) {
   const key = query + '|' + JSON.stringify(variables || {});
+  if (demoOn()) throw new Error('Demo data is switched on, so monday is not read.');
   if (replay) {
     if (key in replay) return replay[key];
     throw new Error('Not in the saved copy');
@@ -105,6 +111,7 @@ const val = (item, id) => {
 };
 
 async function loadProjects() {
+  if (demoOn()) return DEMO.projects();
   const PC = CONFIG.columns.portfolio, T = CONFIG.hsTargets;
   const ex = CONFIG.excludeNameContains.map(w => w.toLowerCase());
   const isExcluded = (n) => ex.some(w => new RegExp('\\b' + w + '\\b', 'i').test(n));
@@ -219,6 +226,7 @@ async function poapGroups(ids, force) {
 
 // Reads the POAP rows of the given project boards: one call per board, several at once.
 async function loadProjectBoards(ids) {
+  if (demoOn()) return DEMO.projectBoards();
   const PB = CONFIG.projectBoard, out = {}, t0 = performance.now();
   const cols = [PB.total, PB.planned, PB.actual];
   let groups = await poapGroups(ids);
@@ -265,6 +273,7 @@ async function loadProjectBoards(ids) {
 
 // Snags per project: total raised and closed. Returns null while no snagging board is configured.
 async function loadSnagging() {
+  if (demoOn()) return DEMO.snagging();
   const S = CONFIG.snagging;
   if (!S.board) return null;
   const b = await fetchBoard(S.board, [S.project, S.status]);
@@ -283,6 +292,7 @@ async function loadSnagging() {
 // Monthly snapshot rows (cached once). Values are null when the row says "No Source".
 let snapPromise = null;
 function getSnapshot() {
+  if (demoOn()) return Promise.resolve(DEMO.snapshot());
   if (snapPromise) return snapPromise;
   snapPromise = (async () => {
     const S = CONFIG.snapshot;
@@ -313,6 +323,7 @@ function snapshotTable(snap, project, kind, period) {
 
 // Weekly programme snapshots, one row per project board per week.
 async function loadProgressHistory() {
+  if (demoOn()) return DEMO.progressHistory();
   const H = CONFIG.progressHistory;
   const b = await fetchBoard(H.board, [H.projectBoardId, H.weekEnding, H.planned, H.actual, H.worstDelay, H.tasksBehind, H.tasksTracked,
     H.comments, H.topDelays, CONFIG.packagesBehind.columns.design, CONFIG.packagesBehind.columns.commercial]);
@@ -326,6 +337,7 @@ async function loadProgressHistory() {
 }
 
 async function loadQuality() {
+  if (demoOn()) return DEMO.quality();
   const Q = CONFIG.quality;
   const kinds = ['benchmark', 'checksheet', 'handover'];
   const boards = await Promise.all(kinds.map(k => fetchBoard(Q[k].board, [Q[k].project, Q[k].due, Q[k].status])));
@@ -347,6 +359,7 @@ async function loadQuality() {
 }
 
 async function loadSitePerformance() {
+  if (demoOn()) return DEMO.sitePerformance();
   const b = await fetchBoard(CONFIG.boards.sitePerformance, Object.values(CONFIG.sitePerformance));
   const C = CONFIG.sitePerformance;
   return b.items.map(it => {
