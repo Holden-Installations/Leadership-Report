@@ -33,7 +33,7 @@ month is read live from the POAP tables. Report section choices are remembered i
 
 ## monday.com API version
 
-All monday.com calls use API version **2026-07**, the same as the n8n workflows (handover document, Section 9.1).
+All monday.com calls use API version **2026-07**,.
 It is set in `js/leadership-data.js` (`const API_VERSION = '2026-07';`), and every call goes through `gql()` in
 that file. The monday SDK is loaded from jsDelivr, pinned to `monday-sdk-js@0.5.5`.
 
